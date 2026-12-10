@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reading Fluency Teacher Survey</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Quicksand:wght@500;700&display=swap">
+<style>
+:root{--blue:#004ca8;--bg:#eef5ff;--card:#fff;--ink:#12294a;--line:#c5d8f2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.55 Quicksand,sans-serif}
+header{background:var(--blue);color:#fff;padding:14px 16px;font:700 20px 'Baloo 2',sans-serif}
+#bar{height:6px;background:#ffc83d;width:0}
+main{max-width:640px;margin:auto;padding:16px}
+h1,h2{font-family:'Baloo 2',sans-serif;color:var(--blue);line-height:1.2}
+.q{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px;margin:0 0 14px}
+.q>p{margin:0 0 10px;font-weight:700}
+label{display:flex;gap:10px;padding:7px 0;cursor:pointer}
+textarea,input[type=text],input[type=number]{width:100%;font:inherit;padding:10px;border:2px solid var(--line);border-radius:10px}
+.scale{display:flex;gap:8px}.scale label{flex:1;flex-direction:column;align-items:center}
+.text{font-size:21px;background:var(--bg);border-radius:10px;padding:12px;margin:8px 0}
+audio{width:100%}
+button{font:700 18px 'Baloo 2',sans-serif;border:2px solid var(--blue);border-radius:99px;padding:9px 26px;background:var(--blue);color:#fff;cursor:pointer}
+button.alt{background:none;color:var(--blue)}
+nav{display:flex;justify-content:space-between;gap:10px}
+:focus-visible{outline:3px solid #ffc83d}
+#msg{color:#b00020;font-weight:700}
+</style><script src="https://accounts.google.com/gsi/client" async onload="gReady()"></script></head><body>
+<header>Reading Fluency Survey</header><div id="bar"></div>
+<main><form id="f" novalidate></form><p id="msg" role="alert"></p><nav id="nav"></nav></main>
+<script>
+// 1) Paste your Apps Script web app URL here (ends in /exec)
+const ENDPOINT = "";
+// 2) Replace the target sentences, L1s and audio files
+const CLIENT_ID = "722128568461-dlqd3r13jbl9h85tu5mvc46up532jnmu.apps.googleusercontent.com";
+const CONTACT = "(add your contact email)";
+const CLIPS = [
+ {id:"A", audio:"audio/a.mp3", text:"Salmon", l1:"Indonesian"},
+ {id:"B", audio:"audio/b.mp3", text:"Pencil", l1:"Arabic"},
+ {id:"C", audio:"audio/c.mp3", text:"Bowl", l1:"Arabic"},
+ {id:"D", audio:"audio/d.mp3", text:"The girl wakes up, eats breakfast, and goes to school.", l1:"English"}
+];
+const ENG=["Native English speaker","Non-native English speaker","Bilingual / grew up using English alongside another language","Other"];
+const one=(id,q,o)=>({id,q,o}), open=(id,q)=>({id,q}), rate=(id,q)=>({id,q,r:1});
+const clip=(c,round)=>({id:"v"+round+"_"+c.id, q:"Would you correct this reader?", clip:c, round, o:["Yes","No","Not sure"], why:1});
+const PAGES=[
+ {t:"How should AI work in reading fluency practice?", intro:"Sign in with your Google account to start.", login:1, qs:[]},
+ {t:"Before you start", intro:"Please read the survey terms.<ul><li>The survey is for teachers and studies how reading aloud should be corrected, to guide AI reading tools.</li><li>It takes about 20 to 30 minutes. Taking part is voluntary and you can stop at any time.</li><li>We collect your name, email, age, country and answers.</li><li>Answers are used for research. Your name and email are not published.</li><li>To ask a question or have your answers deleted, write to "+CONTACT+".</li></ul>", qs:[
+  {id:"agree",q:"Your consent",o:["I have read these terms and agree to take part"]}]},
+ {t:"Confirm your details", qs:[
+  {id:"name",q:"Full name",type:"text"},{id:"email",q:"Email (from your Google account)",type:"email",ro:1},
+  {id:"age",q:"Age",type:"number"},{id:"country",q:"Country",type:"text"}]},
+ {t:"About you", screen:1, qs:[
+  one("p1","Are you a native or non-native speaker of English?",ENG),
+  one("p2","What is the English background of your students?",ENG),
+  one("p3","Have you taught reading aloud to students?",["Yes, regularly","Yes, occasionally","No"]),
+  one("p4","Teaching context",["English as a Foreign Language (EFL)","English as a Second Language (ESL)","Other"]),
+  one("p5","Your students’ age",["Young children (under 7)","Children (7–12)","Adolescents (13–17)","Adults (18+)","Mixed age groups"]),
+  one("p6","Teaching experience",["Less than 2 years","2 to 10 years","More than 10 years"])]},
+ {t:"Your practice", qs:[
+  open("q1","What is your definition of reading fluency?"),
+  open("q2","How do you determine whether a student is reading fluently?"),
+  open("q3","When a student reads aloud, what do you correct right away? What do you deliberately leave alone?"),
+  open("q4","What information about the student do you keep in mind when deciding to correct?"),
+  open("q5","Do you expect the student to use your variety of English, or the variety set by your school or curriculum?"),
+  open("q6","Describe a time you chose not to correct something you noticed."),
+  open("q7","How can you tell whether a student recognizes words automatically rather than decoding them individually?"),
+  {id:"q8",q:"Which do you consider more harmful to a student’s learning during oral reading practice, and why?",why:1,o:["Correcting a pronunciation that is actually correct or acceptable","Failing to notice an actual reading error","Unnecessary corrections that interrupt reading or learning"]},
+  open("q9","With the same student over time, how do you determine whether oral reading fluency has improved? What changes do you look for, and how do you track progress?")]},
+ {t:"Your class goal", qs:[
+  {id:"goal",q:"What is your class goal? Choose all that apply.",multi:1,why:"If other, what is it?",o:["Improving intelligibility (making the student’s reading understandable to listeners)","Improving pronunciation accuracy","Developing native-like pronunciation","Developing pronunciation closer to a specific English variety (e.g. British or American)","Improving reading fluency (accuracy, pace and smoothness)","Developing expressive reading (intonation, phrasing and pauses)","Improving reading comprehension","Other"]}]},
+ {t:"What influences your decision?", intro:"1 = not at all, 5 = very much.", qs:[
+  rate("q10","The student’s first language (L1)"),rate("q11","Their level"),rate("q12","The lesson goal"),
+  rate("q13","Whether the error is consistent or one-off"),rate("q14","Whether it affects intelligibility"),
+  rate("q15","Whether the student is a child or an adult"),rate("q16","Whether the student notices and self-corrects")]},
+ {t:"Listen and decide", intro:"Play each clip. You cannot return to this page after continuing.", lock:1, qs:CLIPS.map(c=>clip(c,1))},
+ {t:"Listen again", intro:"The same clips, now with the reader’s first language.", qs:CLIPS.map(c=>clip(c,2))},
+ {t:"Last questions", qs:[
+  open("q18","Should a reading tutor know the student’s L1? Why or why not?"),
+  open("q19","If a software tutor listened to a student read, what should it never correct, and what should it always correct?")]}
+];
+const KEY="fluencySurvey";
+let S={i:0,a:{}}, token="", exp=0; try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
+const save=()=>{if(S.i>0)S.at=S.i;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function field(x){
+ const v=S.a[x.id]||"", radio=(o)=>`<label><input type="${x.multi?"checkbox":"radio"}" name="${x.id}" value="${esc(o)}" ${(x.multi?v.split("; ").includes(o):v===o)?"checked":""}>${esc(o)}</label>`;
+ let h=`<div class="q"><p>${esc(x.q)}</p>`;
+ if(x.clip) h+=`<audio controls src="${x.clip.audio}"></audio><div class="text">${esc(x.clip.text)}</div>${x.round==2?`<p>Reader’s L1: ${esc(x.clip.l1)}</p>`:""}`;
+ if(x.type) h+=`<input type="${x.type==="number"?"number":"text"}" name="${x.id}" aria-label="${esc(x.q)}" value="${esc(v)}" ${x.ro?"readonly":""}>`;
+ else if(x.r) h+=`<div class="scale">${["1","2","3","4","5"].map(radio).join("")}</div>`;
+ else if(x.o) h+=x.o.map(radio).join("");
+ else h+=`<textarea name="${x.id}" rows="4" aria-label="${esc(x.q)}">${esc(v)}</textarea>`;
+ if(x.why) h+=`<input type="text" name="${x.id}_why" placeholder="${x.why===1?"Why?":x.why}" aria-label="${x.why===1?"Why?":x.why}" value="${esc(S.a[x.id+"_why"])}">`;
+ return h+"</div>";
+}
+function show(){
+ const p=PAGES[S.i], last=S.i===PAGES.length-1;
+ $("f").innerHTML=`<h2>${p.t}</h2>${p.intro?`<p>${p.intro}</p>`:""}`+p.qs.map(field).join("");
+ $("bar").style.width=S.i/PAGES.length*100+"%"; $("msg").textContent="";
+ const back=S.i>0 && !PAGES[S.i-1].lock;
+ $("nav").innerHTML=(back?'<button class="alt" id="back">Back</button>':'<span></span>')+`<button id="next">${S.i===0?"Start":last?"Send answers":"Continue"}</button>`;
+ if(back) $("back").onclick=()=>{S.i--;save();show()};
+ if(p.login){$("nav").innerHTML='<div id="g"></div>';gReady();return}
+ $("next").onclick=()=>{
+  const miss=p.qs.find(x=>!(S.a[x.id]||"").trim());
+  if(miss){$("msg").textContent="Please answer: "+miss.q;document.getElementsByName(miss.id)[0].focus();return}
+  if(p.qs.some(x=>x.id==="age") && !(+S.a.age>=18 && +S.a.age<100)){$("msg").textContent="Enter your age. You must be 18 or older to take part.";return}
+  if(p.screen && (S.a.p3==="No" || S.a.p6==="Less than 2 years")) return send("screened_out");
+  if(last) return send("completed");
+  S.i++;save();show();scrollTo(0,0);
+ };
+}
+$("f").oninput=e=>{const t=e.target;
+ S.a[t.name]=t.type==="checkbox"?[...document.getElementsByName(t.name)].filter(c=>c.checked).map(c=>c.value).join("; "):t.value;save()};
+function gReady(){
+ const el=$("g"); if(!el||!window.google) return;
+ google.accounts.id.initialize({client_id:CLIENT_ID,callback:signedIn});
+ google.accounts.id.renderButton(el,{theme:"filled_blue",size:"large",shape:"pill"});
+}
+function signedIn(res){
+ token=res.credential;
+ const u=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))));
+ exp=u.exp*1000;
+ if(S.a.email!==u.email) S={i:0,a:{email:u.email,name:u.name||""}};
+ if(S.i===0){S.i=S.at||1;save();show()} else {$("msg").textContent="Signed in. Press the button again to send."; const g=$("g"); if(g) g.remove()}
+}
+$("f").onsubmit=e=>e.preventDefault();
+async function send(status){
+ if(!token || Date.now()>exp-60000){
+  $("msg").textContent="Please sign in again to send your answers.";
+  if(!$("g")) $("msg").insertAdjacentHTML("afterend",'<div id="g"></div>');
+  return gReady();
+ }
+ const b=$("next"); b.disabled=true; b.textContent="Sending…";
+ S.id=S.id||Date.now().toString(36)+Math.random().toString(36).slice(2,8); save();
+ try{
+  if(!ENDPOINT) throw 0;
+  const r=await (await fetch(ENDPOINT,{method:"POST",body:JSON.stringify({id:S.id,token,status,answers:S.a})})).json();
+  if(!r.ok) throw 0;
+  try{localStorage.removeItem(KEY)}catch(e){}
+  $("f").innerHTML=status==="completed"?"<h2>Thank you!</h2><p>Your answers were sent. You can close this page.</p>":"<h2>Thank you for your interest</h2><p>This survey is for teachers with at least 2 years of experience who have taught reading aloud, so it ends here.</p>"; $("nav").innerHTML=""; $("bar").style.width="100%";
+ }catch(e){
+  b.disabled=false; b.textContent="Try again";
+  $("msg").textContent="Your answers were not sent. They are still saved here. Check your connection and try again.";
+ }
+}
+if(S.i>0){S.at=S.i;S.i=0}
+show();
+</script></body></html>
